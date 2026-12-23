@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#08070b">
+    <title>Book an Appointment | Lakeside Medical Clinic</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/site.css">
+  </head>
+  <body>
+    <%- include("partials/header") %>
+
+    <main class="booking-main">
+      <div class="container booking-container">
+        <a class="booking-back" href="/#home"><i class="bi bi-arrow-left"></i> Back to home</a>
+        <section class="booking-card">
+          <% if (result) { %>
+            <div class="booking-confirmation">
+              <span class="booking-confirmation-icon"><i class="bi bi-check-lg"></i></span>
+              <span class="eyebrow"><%= result.paymentStatus === "paid" ? "Payment received" : "Request saved" %></span>
+              <h1><%= result.paymentStatus === "paid" ? "Thank you for your payment." : "Your request is saved." %></h1>
+              <% if (result.paymentMethod === "clinic") { %>
+                <p>Please pay the AED 100 consultation fee at the clinic. Your appointment is pending clinic confirmation.</p>
+              <% } else { %>
+                <p>Your AED 100 payment was received in Stripe test mode. Your appointment request is saved and is pending clinic confirmation.</p>
+              <% } %>
+              <dl class="booking-summary">
+                <div><dt>Booking reference</dt><dd>#<%= result.id %></dd></div>
+                <div><dt>Specialty</dt><dd><%= result.specialty %></dd></div>
+                <div><dt>Date</dt><dd><%= result.appointmentDate %></dd></div>
+                <div><dt>Time</dt><dd><%= result.appointmentTime %></dd></div>
+                <div><dt>Amount</dt><dd><%= result.amount %></dd></div>
+                <div><dt>Payment</dt><dd><%= result.paymentMethod === "clinic" ? "Pay at clinic" : "Stripe test checkout" %></dd></div>
+                <div><dt>Payment status</dt><dd><%= result.paymentStatus %></dd></div>
+                <div><dt>Appointment status</dt><dd><%= result.bookingStatus %></dd></div>
+              </dl>
+              <a class="btn btn-primary" href="tel:+971500000000"><i class="bi bi-telephone"></i> Call the clinic</a>
+            </div>
+          <% } else { %>
+            <span class="eyebrow">Lakeside Medical Clinic</span>
+            <h1>Book an appointment</h1>
+            <p class="booking-intro">Choose a specialty, preferred date and time, and how you’d like to pay. The clinic will confirm appointment availability.</p>
+            <% if (notice) { %>
+              <div class="booking-notice" role="status"><i class="bi bi-info-circle"></i> <%= notice %></div>
+            <% } %>
+            <% if (errors.length) { %>
+              <div class="booking-errors" role="alert">
+                <strong>Please check the following:</strong>
+                <ul>
+                  <% errors.forEach((error) => { %>
+                    <li><%= error %></li>
+                  <% }); %>
+                </ul>
+              </div>
+            <% } %>
+            <form action="/booking" method="post">
+              <div class="booking-fields">
+                <div class="booking-field">
+                  <label for="specialty">Specialty</label>
+                  <select class="form-select" id="specialty" name="specialty" required>
+                    <option value="">Choose a specialty</option>
+                    <% specialties.forEach((specialty) => { %>
+                      <option value="<%= specialty %>" <%= formData.specialty === specialty ? "selected" : "" %>><%= specialty %></option>
+                    <% }); %>
+                  </select>
+                </div>
+                <div class="booking-field">
+                  <label for="appointmentDate">Preferred date</label>
+                  <input class="form-control" id="appointmentDate" name="appointmentDate" type="date" min="<%= today %>" value="<%= formData.appointmentDate || "" %>" required>
+                </div>
+                <div class="booking-field">
+                  <label for="appointmentTime">Preferred time</label>
+                  <select class="form-select" id="appointmentTime" name="appointmentTime" required>
+                    <option value="">Choose a time</option>
+                    <% for (let hour = 9; hour <= 21; hour += 1) { %>
+                      <% for (const minute of [0, 30]) { %>
+                        <% if (hour < 21 || minute === 0) { %>
+                          <% const value = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`; %>
+                          <option value="<%= value %>" <%= formData.appointmentTime === value ? "selected" : "" %>><%= value %></option>
+                        <% } %>
+                      <% } %>
+                    <% } %>
+                  </select>
+                  <small>Available from 9am to 9pm, Monday to Saturday.</small>
+                </div>
+                <div class="booking-field">
+                  <label for="patientName">Your name</label>
+                  <input class="form-control" id="patientName" name="patientName" type="text" autocomplete="name" maxlength="80" value="<%= formData.patientName || "" %>" required>
+                </div>
+                <div class="booking-field">
+                  <label for="patientPhone">Phone</label>
+                  <input class="form-control" id="patientPhone" name="patientPhone" type="tel" autocomplete="tel" value="<%= formData.patientPhone || "" %>" required>
+                </div>
+                <div class="booking-field">
+                  <label for="patientEmail">Email</label>
+                  <input class="form-control" id="patientEmail" name="patientEmail" type="email" autocomplete="email" value="<%= formData.patientEmail || "" %>" required>
+                </div>
+              </div>
+
+              <fieldset class="payment-section">
+                <legend>Payment method</legend>
+                <div class="payment-options">
+                  <label class="payment-option <%= stripeReady ? "" : "is-disabled" %>">
+                    <input type="radio" name="paymentMethod" value="stripe" <%= formData.paymentMethod === "stripe" ? "checked" : "" %> <%= stripeReady ? "" : "disabled" %> required>
+                    <span class="payment-option-icon"><i class="bi bi-credit-card"></i></span>
+                    <span class="payment-option-copy"><strong>Pay online</strong><small>AED 100 consultation fee via Stripe test checkout</small></span>
+                    <% if (!stripeReady) { %>
+                      <span class="payment-option-note">Not configured</span>
+                    <% } %>
+                  </label>
+                  <label class="payment-option">
+                    <input type="radio" name="paymentMethod" value="clinic" <%= formData.paymentMethod === "clinic" ? "checked" : "" %> required>
+                    <span class="payment-option-icon"><i class="bi bi-geo-alt"></i></span>
+                    <span class="payment-option-copy"><strong>Pay at the clinic</strong><small>Pay the AED 100 consultation fee in person</small></span>
+                  </label>
+                </div>
+                <% if (!stripeReady) { %>
+                  <p class="payment-config-note">Online test checkout is unavailable until a Stripe test secret key is configured. You can still choose to pay at the clinic.</p>
+                <% } %>
+              </fieldset>
+
+              <button class="btn btn-primary booking-submit" type="submit">Continue to payment <i class="bi bi-arrow-right"></i></button>
+            </form>
+          <% } %>
+        </section>
+      </div>
+    </main>
+
+    <%- include("partials/footer") %>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  </body>
+</html>
